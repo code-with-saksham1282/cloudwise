@@ -1,0 +1,14 @@
+{
+  "name": "cloudwise",
+  "version": "1.0.0",
+  "description": "CloudWise — Cloud service-model and cost advisor",
+  "main": "api/index.js",
+  "scripts": {
+    "start": "node api/index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongodb": "^6.13.0"
+  }
+}

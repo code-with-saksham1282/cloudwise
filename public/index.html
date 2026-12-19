@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudWise — Health Status</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f4f6f9;
+      color: #1f2937;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      padding: 1.75rem;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.5rem;
+    }
+
+    .subtitle {
+      margin: 0 0 1.25rem;
+      font-size: 0.9rem;
+      color: #6b7280;
+    }
+
+    .status {
+      display: inline-block;
+      margin-bottom: 1rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    .status.ok {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .status.error {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.6rem 1rem;
+      font-size: 0.95rem;
+    }
+
+    dt {
+      color: #6b7280;
+      font-weight: 500;
+    }
+
+    dd {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>CloudWise</h1>
+    <p class="subtitle">Cloud Service-Model &amp; Cost Advisor</p>
+
+    <div id="status" class="status">Checking /health...</div>
+
+    <dl>
+      <dt>Roll No</dt>
+      <dd id="roll-no">—</dd>
+
+      <dt>Problem</dt>
+      <dd id="problem">—</dd>
+
+      <dt>Commit</dt>
+      <dd id="commit">—</dd>
+    </dl>
+  </main>
+
+  <script>
+    // Fetch service health metadata from the Express backend and render it
+    async function loadHealth() {
+      const statusEl = document.getElementById('status');
+      const rollNoEl = document.getElementById('roll-no');
+      const problemEl = document.getElementById('problem');
+      const commitEl = document.getElementById('commit');
+
+      try {
+        const response = await fetch('/health');
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        rollNoEl.textContent = data.roll_no;
+        problemEl.textContent = data.problem;
+        commitEl.textContent = data.commit;
+
+        statusEl.textContent = 'Healthy';
+        statusEl.classList.add('ok');
+      } catch (err) {
+        statusEl.textContent = `Error: ${err.message}`;
+        statusEl.classList.add('error');
+      }
+    }
+
+    loadHealth();
+  </script>
+</body>
+</html>
