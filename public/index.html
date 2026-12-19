@@ -3,132 +3,377 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CloudWise — Health Status</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 1.5rem;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #f4f6f9;
-      color: #1f2937;
-    }
-
-    .card {
-      width: 100%;
-      max-width: 420px;
-      padding: 1.75rem;
-      background: #ffffff;
-      border: 1px solid #e5e7eb;
-      border-radius: 12px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
-    }
-
-    h1 {
-      margin: 0 0 0.25rem;
-      font-size: 1.5rem;
-    }
-
-    .subtitle {
-      margin: 0 0 1.25rem;
-      font-size: 0.9rem;
-      color: #6b7280;
-    }
-
-    .status {
-      display: inline-block;
-      margin-bottom: 1rem;
-      padding: 0.25rem 0.65rem;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      background: #e5e7eb;
-      color: #374151;
-    }
-
-    .status.ok {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    .status.error {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-    dl {
-      margin: 0;
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 0.6rem 1rem;
-      font-size: 0.95rem;
-    }
-
-    dt {
-      color: #6b7280;
-      font-weight: 500;
-    }
-
-    dd {
-      margin: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      text-align: right;
-    }
-  </style>
+  <title>CloudWise — Cloud Service-Model &amp; Cost Advisor</title>
+  <!-- Root-relative paths ensure assets load cleanly on /scenario/:id routes too -->
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/app.js" defer></script>
 </head>
 <body>
-  <main class="card">
-    <h1>CloudWise</h1>
-    <p class="subtitle">Cloud Service-Model &amp; Cost Advisor</p>
+  <div class="bg-glow bg-glow-cyan" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-indigo" aria-hidden="true"></div>
 
-    <div id="status" class="status">Checking /health...</div>
+  <div class="page-shell">
+    <!-- Top Header & Live Health Pill -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M7.5 19.5h12.2a4.3 4.3 0 0 0 .5-8.57A6 6 0 0 0 8.8 9.2a4.6 4.6 0 0 0-1.3 10.3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M10.5 15.5l2.5-2.5 2 2 3-3.5" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">CloudWise</h1>
+          <p class="brand-subtitle">Cloud Service-Model, Elasticity &amp; FinOps Advisor</p>
+        </div>
+      </div>
 
-    <dl>
-      <dt>Roll No</dt>
-      <dd id="roll-no">—</dd>
+      <div class="health-pill" id="health-pill" title="Live backend status from GET /health">
+        <span class="health-dot" id="health-dot"></span>
+        <span id="health-text">Checking /health…</span>
+      </div>
+    </header>
 
-      <dt>Problem</dt>
-      <dd id="problem">—</dd>
+    <!-- Hero: AI Workload Parser Bar -->
+    <section class="card hero-card" aria-labelledby="ai-parser-title">
+      <div class="section-head hero-head">
+        <div>
+          <h2 id="ai-parser-title" class="section-title">Describe Your Workload in Plain English</h2>
+          <p class="section-desc">
+            Parse a workload with Gemini AI (or automatic deterministic fallback) to populate all controls, elasticity charts, and cost comparisons instantly.
+          </p>
+        </div>
+        <span class="badge badge-muted hidden" id="parser-badge"></span>
+      </div>
 
-      <dt>Commit</dt>
-      <dd id="commit">—</dd>
-    </dl>
-  </main>
+      <div class="chip-row" role="group" aria-label="Sample workload prompts">
+        <button type="button" class="chip" data-sample="exam">College Exam Portal (On-Campus)</button>
+        <button type="button" class="chip" data-sample="ecommerce">E-Commerce Festive Sale</button>
+        <button type="button" class="chip" data-sample="saas">24/7 SaaS Startup</button>
+        <button type="button" class="chip" data-sample="batch">Nightly ML Batch Job</button>
+      </div>
 
-  <script>
-    // Fetch service health metadata from the Express backend and render it
-    async function loadHealth() {
-      const statusEl = document.getElementById('status');
-      const rollNoEl = document.getElementById('roll-no');
-      const problemEl = document.getElementById('problem');
-      const commitEl = document.getElementById('commit');
+      <div class="ai-input-wrap">
+        <textarea
+          id="ai-description"
+          rows="3"
+          maxlength="2000"
+          placeholder="Example: College exam portal for 2000 students, heavy traffic from 9 AM to 5 PM peaking at 180 RPS, 250 GB storage, 120 GB monthly egress, must stay on campus"
+        ></textarea>
+        <div class="ai-actions">
+          <span class="char-counter" id="ai-char-counter">0 / 2000</span>
+          <button type="button" class="btn btn-primary" id="btn-parse-ai">
+            <span class="spinner hidden" id="parse-spinner"></span>
+            <span id="parse-btn-label">Parse with AI</span>
+          </button>
+        </div>
+      </div>
 
-      try {
-        const response = await fetch('/health');
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
+      <div class="assumptions-box hidden" id="assumptions-box">
+        <div class="assumptions-title">Parser Assumptions</div>
+        <ul id="assumptions-list"></ul>
+      </div>
+    </section>
 
-        const data = await response.json();
-        rollNoEl.textContent = data.roll_no;
-        problemEl.textContent = data.problem;
-        commitEl.textContent = data.commit;
+    <!-- Main Two-Column Workspace -->
+    <main class="workspace-grid">
+      <!-- Left Column: Workload Configurator -->
+      <aside class="card config-card" aria-labelledby="config-title">
+        <div class="section-head">
+          <div>
+            <h2 id="config-title" class="section-title">Workload Configurator</h2>
+            <p class="section-desc">Tune parameters and hourly RPS traffic curve.</p>
+          </div>
+          <span class="badge badge-info hidden" id="loaded-scenario-badge"></span>
+        </div>
 
-        statusEl.textContent = 'Healthy';
-        statusEl.classList.add('ok');
-      } catch (err) {
-        statusEl.textContent = `Error: ${err.message}`;
-        statusEl.classList.add('error');
-      }
-    }
+        <form id="workload-form" novalidate>
+          <div class="field-group">
+            <label for="scenario-name">Scenario Name</label>
+            <input id="scenario-name" type="text" placeholder="e.g., Campus Exam Portal" maxlength="120" />
+          </div>
 
-    loadHealth();
-  </script>
+          <div class="field-group">
+            <label for="scenario-notes">Notes (optional)</label>
+            <input id="scenario-notes" type="text" placeholder="Semester peak estimate, compliance notes…" maxlength="300" />
+          </div>
+
+          <div class="field-grid-2">
+            <div class="field-group">
+              <label for="input-users">Users</label>
+              <input id="input-users" type="number" min="1" max="1000000" step="1" value="1200" required />
+            </div>
+
+            <div class="field-group">
+              <label for="input-vm-size">IaaS VM Size</label>
+              <select id="input-vm-size">
+                <option value="auto">Auto (Cheapest On-Demand)</option>
+                <option value="small">Small (2 vCPU · 4 GB · ₹4/hr)</option>
+                <option value="medium">Medium (4 vCPU · 8 GB · ₹8/hr)</option>
+                <option value="large">Large (8 vCPU · 16 GB · ₹16/hr)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label for="input-storage">Storage (GB)</label>
+              <input id="input-storage" type="number" min="0" step="any" value="250" required />
+            </div>
+
+            <div class="field-group">
+              <label for="input-data-out">Data Out / Egress (GB)</label>
+              <input id="input-data-out" type="number" min="0" step="any" value="120" required />
+            </div>
+          </div>
+
+          <!-- Boolean Toggle Switches -->
+          <div class="toggle-stack">
+            <label class="toggle-row" for="toggle-os-control">
+              <span>
+                <strong>Needs OS-Level Control</strong>
+                <small>Custom kernel, Docker/root access, or packages</small>
+              </span>
+              <input id="toggle-os-control" type="checkbox" />
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+
+            <label class="toggle-row" for="toggle-on-campus">
+              <span>
+                <strong>Must Stay on Campus</strong>
+                <small>Data residency, local server, or compliance lock</small>
+              </span>
+              <input id="toggle-on-campus" type="checkbox" />
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+
+            <label class="toggle-row" for="toggle-shared-academic">
+              <span>
+                <strong>Shared Academic Consortium</strong>
+                <small>Multi-college / research community deployment</small>
+              </span>
+              <input id="toggle-shared-academic" type="checkbox" />
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <!-- Interactive 24-Hour Traffic Curve Editor -->
+          <div class="traffic-editor">
+            <div class="traffic-head">
+              <div>
+                <h3 class="mini-title">24-Hour Traffic Curve (RPS)</h3>
+                <div class="readout-pills">
+                  <span class="readout-pill">Peak: <strong id="peak-rps-readout">0</strong> req/s</span>
+                  <span class="readout-pill">Avg: <strong id="avg-rps-readout">0</strong> req/s</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="preset-row" role="group" aria-label="Traffic curve presets">
+              <button type="button" class="chip chip-sm" data-preset="office">9–5 Office</button>
+              <button type="button" class="chip chip-sm" data-preset="exam">Exam Spike</button>
+              <button type="button" class="chip chip-sm" data-preset="evening">Evening Peak</button>
+              <button type="button" class="chip chip-sm" data-preset="steady">Steady 24/7</button>
+            </div>
+
+            <div class="traffic-spark" id="traffic-spark" aria-hidden="true"></div>
+            <div class="hourly-grid" id="hourly-grid"></div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-estimate">
+              <span class="spinner hidden" id="estimate-spinner"></span>
+              <span>Estimate Costs</span>
+            </button>
+            <button type="button" class="btn btn-emerald" id="btn-save">
+              <span class="spinner hidden" id="save-spinner"></span>
+              <span>Save Scenario</span>
+            </button>
+          </div>
+        </form>
+      </aside>
+
+      <!-- Right Column: Recommendation, KPIs & Charts -->
+      <section class="analytics-col" aria-label="Recommendation and Cost Analytics">
+        <!-- Summary KPI Cards -->
+        <div class="kpi-grid">
+          <div class="card kpi-card kpi-accent-cyan">
+            <span class="kpi-label">Recommended Service</span>
+            <strong class="kpi-value" id="kpi-service">—</strong>
+            <span class="kpi-sub" id="kpi-service-sub">Run estimate to evaluate</span>
+          </div>
+
+          <div class="card kpi-card kpi-accent-violet">
+            <span class="kpi-label">Deployment Model</span>
+            <strong class="kpi-value" id="kpi-deployment">—</strong>
+            <span class="kpi-sub" id="kpi-deployment-sub">Governance &amp; topology</span>
+          </div>
+
+          <div class="card kpi-card kpi-accent-indigo">
+            <span class="kpi-label">Selected VM Size</span>
+            <strong class="kpi-value" id="kpi-vm">—</strong>
+            <span class="kpi-sub" id="kpi-vm-sub">Auto or manual selection</span>
+          </div>
+
+          <div class="card kpi-card kpi-accent-emerald">
+            <span class="kpi-label">Cheapest Monthly Plan</span>
+            <strong class="kpi-value mono" id="kpi-cheapest">—</strong>
+            <span class="kpi-sub" id="kpi-cheapest-sub">Includes Mixed IaaS check</span>
+          </div>
+
+          <div class="card kpi-card kpi-accent-amber">
+            <span class="kpi-label">On-Premise Break-Even</span>
+            <strong class="kpi-value mono" id="kpi-breakeven">—</strong>
+            <span class="kpi-sub" id="kpi-breakeven-sub">60-month cumulative TCO</span>
+          </div>
+        </div>
+
+        <!-- Recommendation Rationale + Mixed Optimizer + Elasticity -->
+        <div class="card insights-card">
+          <div class="insights-grid">
+            <div>
+              <h2 class="section-title">Recommendation Rationale</h2>
+              <ul class="reason-list" id="reason-list">
+                <li>Submit a workload or click a sample prompt to see tailored recommendations.</li>
+              </ul>
+            </div>
+
+            <div class="optimizer-box" id="optimizer-box">
+              <div class="optimizer-title">Mixed IaaS Plan Optimizer</div>
+              <div class="optimizer-stat mono" id="mixed-summary">—</div>
+              <div class="optimizer-savings" id="mixed-savings">Balances Reserved base + On-Demand bursts</div>
+
+              <div class="divider"></div>
+
+              <div class="optimizer-title">Elasticity &amp; SLA Health</div>
+              <div class="elasticity-metrics">
+                <div>
+                  <span class="metric-label">Waste vs Fixed Peak</span>
+                  <strong class="mono" id="waste-pct">—</strong>
+                </div>
+                <div>
+                  <span class="metric-label">Saved / Month</span>
+                  <strong class="mono text-emerald" id="elastic-savings">—</strong>
+                </div>
+                <div>
+                  <span class="metric-label">SLA Breach Hours</span>
+                  <strong class="mono" id="breach-count">—</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <details class="breach-details hidden" id="breach-details">
+            <summary id="breach-details-summary">View SLA breach hour breakdown</summary>
+            <div class="table-scroll">
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Hour</th>
+                    <th>RPS</th>
+                    <th>Needed</th>
+                    <th>Serving</th>
+                    <th>Actual Load</th>
+                    <th>Severity</th>
+                  </tr>
+                </thead>
+                <tbody id="breach-tbody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+
+        <!-- Chart 1: 6-Model Monthly Cost Comparison -->
+        <div class="card chart-card">
+          <div class="chart-head">
+            <div>
+              <h2 class="section-title">Monthly Cost Comparison (30 Days)</h2>
+              <p class="section-desc">Compute + storage + data transfer across all 6 models in Indian Rupees (₹).</p>
+            </div>
+            <span class="badge badge-emerald hidden" id="cheapest-badge"></span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="chart-cost"></canvas>
+            <div class="chart-fallback hidden" id="chart-cost-fallback"></div>
+          </div>
+        </div>
+
+        <!-- Chart 2 & Chart 3 Side by Side -->
+        <div class="charts-subgrid">
+          <div class="card chart-card">
+            <div class="chart-head">
+              <div>
+                <h2 class="section-title">24-Hour Traffic vs. Capacity</h2>
+                <p class="section-desc">Elastic serving capacity, 70% target ceiling, and fixed-peak waste.</p>
+              </div>
+              <div class="segmented" role="group" aria-label="Capacity chart model">
+                <button type="button" class="seg-btn active" data-sim-view="iaas">IaaS VM</button>
+                <button type="button" class="seg-btn" data-sim-view="paas">PaaS</button>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap chart-wrap-md">
+              <canvas id="chart-elasticity"></canvas>
+              <div class="chart-fallback hidden" id="chart-elasticity-fallback"></div>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="chart-head">
+              <div>
+                <h2 class="section-title">60-Month Cumulative TCO</h2>
+                <p class="section-desc" id="breakeven-desc">Cheapest cloud plan vs. On-Premise upfront CapEx + upkeep.</p>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap chart-wrap-md">
+              <canvas id="chart-breakeven"></canvas>
+              <div class="chart-fallback hidden" id="chart-breakeven-fallback"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Section: Saved Scenarios & Side-by-Side Compare -->
+    <section class="card scenarios-section" aria-labelledby="scenarios-title">
+      <div class="section-head scenarios-head">
+        <div>
+          <h2 id="scenarios-title" class="section-title">Saved Scenarios &amp; Side-by-Side Compare</h2>
+          <p class="section-desc">Persisted in MongoDB Atlas. Select 2 or more scenarios to compare monthly costs and recommendations.</p>
+        </div>
+
+        <div class="scenarios-toolbar">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-compare" disabled>
+            Compare Selected (<span id="compare-count">0</span>)
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-compare" disabled>Clear</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-scenarios">Refresh</button>
+        </div>
+      </div>
+
+      <div class="scenarios-notice hidden" id="scenarios-notice"></div>
+      <div class="scenarios-grid" id="scenarios-grid"></div>
+
+      <!-- Comparison Table Panel -->
+      <div class="compare-panel hidden" id="compare-panel">
+        <div class="compare-head">
+          <h3 class="mini-title" id="compare-title">Side-by-Side Comparison</h3>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-close-compare">Close</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table compare-table" id="compare-table">
+            <thead id="compare-thead"></thead>
+            <tbody id="compare-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>CloudWise · All pricing &amp; thresholds loaded from <code>/api/config</code></span>
+      <span id="footer-meta">Problem #2</span>
+    </footer>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
 </body>
 </html>

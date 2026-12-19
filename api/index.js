@@ -343,8 +343,29 @@ app.get('/api/scenarios/:id', async (req, res) => {
   }
 });
 
+// Delete a saved scenario by scenarioId
+app.delete('/api/scenarios/:id', async (req, res) => {
+  try {
+    const scenarios = await getScenariosCollection();
+    const result = await scenarios.deleteOne({ scenarioId: req.params.id });
+
+    if (!result || result.deletedCount === 0) {
+      return res.status(404).json({ error: 'Scenario not found.' });
+    }
+
+    return res.json({ deleted: true, scenarioId: req.params.id });
+  } catch (err) {
+    return handleDbError(res, err);
+  }
+});
+
 // Serve static files (HTML, CSS, JS) from /public
 app.use(express.static(publicDir));
+
+// Explicitly serve the dashboard entry point at GET /
+app.get('/', (req, res) => {
+  res.sendFile(path.join(publicDir, 'index.html'));
+});
 
 // Support shareable scenario URLs locally (handled by vercel.json in production)
 app.get('/scenario/:id', (req, res) => {
