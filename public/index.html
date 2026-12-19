@@ -193,7 +193,7 @@
       </aside>
 
       <!-- Right Column: Recommendation, KPIs & Charts -->
-      <section class="analytics-col" aria-label="Recommendation and Cost Analytics">
+      <section class="analytics-col" id="results-section" aria-label="Recommendation and Cost Analytics">
         <!-- Summary KPI Cards -->
         <div class="kpi-grid">
           <div class="card kpi-card kpi-accent-cyan">
@@ -229,9 +229,19 @@
 
         <!-- Recommendation Rationale + Mixed Optimizer + Elasticity -->
         <div class="card insights-card">
-          <div class="insights-grid">
+          <div class="section-head insights-head">
             <div>
               <h2 class="section-title">Recommendation Rationale</h2>
+              <p class="section-desc">Rule-based service &amp; deployment guidance derived from your workload.</p>
+            </div>
+            <div class="export-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-export-json">Export Report (JSON)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-print-report">Print / Save PDF</button>
+            </div>
+          </div>
+
+          <div class="insights-grid">
+            <div>
               <ul class="reason-list" id="reason-list">
                 <li>Submit a workload or click a sample prompt to see tailored recommendations.</li>
               </ul>

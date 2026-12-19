@@ -107,6 +107,7 @@ body {
   padding: 1.15rem 1.25rem;
   backdrop-filter: blur(12px);
   box-shadow: var(--shadow);
+  min-width: 0;
 }
 
 /* ---------- Header ---------- */
@@ -161,6 +162,8 @@ body {
   font-size: 0.78rem;
   color: var(--text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .health-dot {
@@ -640,6 +643,7 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 0.22rem;
+  min-width: 0;
 }
 
 .hour-cell label {
@@ -653,6 +657,7 @@ select:focus {
   font-size: 0.76rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
+  min-width: 0;
 }
 
 .hour-cell input[type='range'] {
@@ -717,6 +722,7 @@ select:focus {
   font-weight: 750;
   color: var(--text-strong);
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .kpi-sub {
@@ -725,6 +731,17 @@ select:focus {
 }
 
 /* ---------- Insights Card ---------- */
+.insights-head {
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
 .insights-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
@@ -732,8 +749,13 @@ select:focus {
   align-items: start;
 }
 
+.insights-grid > *,
+.charts-subgrid > * {
+  min-width: 0;
+}
+
 .reason-list {
-  margin: 0.55rem 0 0;
+  margin: 0;
   padding-left: 1.15rem;
   font-size: 0.85rem;
   color: var(--text);
@@ -821,6 +843,12 @@ select:focus {
   position: relative;
   height: 290px;
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.chart-canvas-wrap canvas {
+  max-width: 100%;
 }
 
 .chart-wrap-md {
@@ -890,7 +918,7 @@ select:focus {
 
 .scenarios-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
   gap: 0.85rem;
 }
 
@@ -903,6 +931,7 @@ select:focus {
   border: 1px solid var(--border);
   background: rgba(15, 23, 42, 0.6);
   transition: border-color 0.15s, background 0.15s;
+  min-width: 0;
 }
 
 .scenario-card.selected {
@@ -986,7 +1015,13 @@ select:focus {
 
 .table-scroll {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.compare-table {
+  min-width: 520px;
 }
 
 .data-table {
@@ -1134,5 +1169,152 @@ select:focus {
 
   .elasticity-metrics {
     grid-template-columns: 1fr;
+  }
+
+  .toast-container {
+    left: 1rem;
+    right: 1rem;
+    max-width: none;
+  }
+
+  .export-actions {
+    width: 100%;
+  }
+
+  .export-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 390px) {
+  .hourly-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Print / Save PDF ---------- */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11pt;
+  }
+
+  .bg-glow,
+  .hero-card,
+  .config-card,
+  .export-actions,
+  .segmented,
+  .scenarios-toolbar,
+  .scenario-actions,
+  .compare-check,
+  .toast-container,
+  #btn-close-compare {
+    display: none !important;
+  }
+
+  .page-shell {
+    max-width: none;
+    padding: 0;
+    gap: 10pt;
+  }
+
+  .workspace-grid {
+    display: block;
+  }
+
+  .card,
+  .optimizer-box,
+  .scenario-card {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .brand-title,
+  .section-title,
+  .mini-title,
+  .kpi-value,
+  .optimizer-stat,
+  .elasticity-metrics strong,
+  .scenario-name {
+    color: #0f172a !important;
+  }
+
+  .brand-subtitle,
+  .section-desc,
+  .kpi-label,
+  .kpi-sub,
+  .metric-label,
+  .reason-list,
+  .health-pill,
+  .footer,
+  .footer code {
+    color: #334155 !important;
+  }
+
+  .brand-mark {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #0369a1 !important;
+  }
+
+  .health-pill {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 6pt !important;
+  }
+
+  .charts-subgrid,
+  .insights-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10pt !important;
+  }
+
+  .chart-canvas-wrap,
+  .chart-wrap-md {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .chart-canvas-wrap canvas {
+    max-width: 100% !important;
+    max-height: 220px !important;
+  }
+
+  .data-table th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+  }
+
+  .data-table th,
+  .data-table td {
+    border-color: #cbd5e1 !important;
+  }
+
+  .compare-table {
+    min-width: 0 !important;
+  }
+
+  .cell-best {
+    background: #ecfdf5 !important;
+    color: #047857 !important;
   }
 }

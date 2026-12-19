@@ -38,6 +38,7 @@
     config: null,
     traffic: [...CURVE_PRESETS.exam],
     currentEstimate: null,
+    loadedScenarioId: null,
     simView: 'iaas',
     scenarios: [],
     selectedIds: new Set(),
@@ -828,6 +829,7 @@
 
       const { name, ...inputFields } = workload;
       fillWorkloadForm({ name, notes: '', input: inputFields });
+      state.loadedScenarioId = null;
       $('loaded-scenario-badge').classList.add('hidden');
       renderEstimate(estimate);
       showToast(
@@ -861,6 +863,7 @@
       }
 
       renderEstimate(data.scenario.result);
+      state.loadedScenarioId = data.scenarioId;
       const badge = $('loaded-scenario-badge');
       badge.textContent = data.scenarioId;
       badge.classList.remove('hidden');
@@ -1032,26 +1035,34 @@
     }
   }
 
-  async function loadScenarioIntoEditor(scenarioId, { scroll = true } = {}) {
+  async function loadScenarioIntoEditor(scenarioId, { scroll = true, scrollTarget = 'workload-form' } = {}) {
+    if (!scenarioId || typeof scenarioId !== 'string' || !scenarioId.trim()) {
+      showToast('Invalid scenario ID in share link.', 'error');
+      return false;
+    }
+
+    const cleanId = scenarioId.trim();
     try {
-      const { ok, status, data } = await apiJson(`/api/scenarios/${encodeURIComponent(scenarioId)}`);
+      const { ok, status, data } = await apiJson(`/api/scenarios/${encodeURIComponent(cleanId)}`);
       if (!ok) {
         if (status === 503 && data.code === 'DB_NOT_CONFIGURED') {
           showToast('MongoDB Atlas is not configured.', 'info');
         } else {
-          showToast(extractErrorMessage(data, `Scenario ${scenarioId} not found.`), 'error');
+          showToast(extractErrorMessage(data, `Scenario ${cleanId} not found.`), 'error');
         }
         return false;
       }
 
       fillWorkloadForm({ name: data.name, notes: data.notes, input: data.input });
+      state.loadedScenarioId = data.scenarioId;
       const badge = $('loaded-scenario-badge');
       badge.textContent = data.scenarioId;
       badge.classList.remove('hidden');
       renderEstimate(data.result);
       showToast(`Loaded ${data.name} (${data.scenarioId}).`, 'success');
       if (scroll) {
-        $('workload-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const targetEl = $(scrollTarget) || $('results-section');
+        if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
       return true;
     } catch {
@@ -1060,12 +1071,46 @@
     }
   }
 
+  function exportReportJson() {
+    if (!state.currentEstimate) {
+      showToast('Run an estimate before exporting a report.', 'info');
+      return;
+    }
+
+    const { name, notes, input } = readWorkloadForm();
+    const report = {
+      exportedAt: new Date().toISOString(),
+      scenarioId: state.loadedScenarioId || null,
+      name: name || 'Untitled Scenario',
+      notes: notes || '',
+      input,
+      estimate: state.currentEstimate,
+    };
+
+    const slug = (name || state.loadedScenarioId || 'report')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 48) || 'report';
+
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `cloudwise-${slug}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Exported ${link.download}`, 'success');
+  }
+
   async function copyShareLink(scenarioId) {
-    const shareUrl = `${window.location.origin}/scenario/${scenarioId}`;
+    const shareUrl = `${window.location.origin}/?scenario=${encodeURIComponent(scenarioId)}`;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(shareUrl);
-        showToast(`Copied share link: /scenario/${scenarioId}`, 'success');
+        showToast(`Copied share link: /?scenario=${scenarioId}`, 'success');
       } else {
         showToast(`Share URL: ${shareUrl}`, 'info');
       }
@@ -1088,6 +1133,10 @@
         return;
       }
 
+      if (state.loadedScenarioId === scenarioId) {
+        state.loadedScenarioId = null;
+        $('loaded-scenario-badge').classList.add('hidden');
+      }
       state.selectedIds.delete(scenarioId);
       updateCompareButtons();
       if (state.selectedIds.size < 2) {
@@ -1275,8 +1324,10 @@
       runEstimate();
     });
 
-    // Save scenario
+    // Save scenario & report export
     $('btn-save').addEventListener('click', saveScenario);
+    $('btn-export-json').addEventListener('click', exportReportJson);
+    $('btn-print-report').addEventListener('click', () => window.print());
 
     // Elasticity chart view toggle (IaaS VM vs PaaS)
     document.querySelectorAll('[data-sim-view]').forEach((btn) => {
@@ -1306,6 +1357,25 @@
   }
 
   // ---------- Boot ----------
+  function getSharedScenarioIdFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get('scenario');
+    if (fromQuery !== null) {
+      return fromQuery.trim();
+    }
+
+    const pathMatch = window.location.pathname.match(/^\/scenario\/([^/]+)$/);
+    if (pathMatch) {
+      try {
+        return decodeURIComponent(pathMatch[1]).trim();
+      } catch {
+        return '';
+      }
+    }
+
+    return null;
+  }
+
   async function init() {
     buildTrafficEditor();
     wireEvents();
@@ -1314,11 +1384,15 @@
     $('scenario-name').value = 'College Exam Portal';
     await Promise.all([loadHealth(), loadConfig()]);
 
-    const scenarioMatch = window.location.pathname.match(/^\/scenario\/([^/]+)$/);
-    if (scenarioMatch) {
-      const loaded = await loadScenarioIntoEditor(decodeURIComponent(scenarioMatch[1]), {
-        scroll: false,
-      });
+    const sharedId = getSharedScenarioIdFromUrl();
+    if (sharedId !== null) {
+      const loaded =
+        sharedId.length > 0
+          ? await loadScenarioIntoEditor(sharedId, {
+              scroll: true,
+              scrollTarget: 'results-section',
+            })
+          : (showToast('Invalid scenario ID in share link.', 'error'), false);
       if (!loaded) {
         await runEstimate({ silent: true });
       }
