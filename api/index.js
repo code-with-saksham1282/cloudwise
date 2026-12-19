@@ -10,6 +10,7 @@ const config = require('../config');
 const { validateWorkloadInput } = require('../lib/validator');
 const { calculateEstimate } = require('../lib/calculator');
 const { getScenariosCollection } = require('../lib/db');
+const { parseWorkloadDescription } = require('../lib/aiParser');
 
 const app = express();
 const publicDir = path.join(__dirname, '..', 'public');
@@ -37,6 +38,8 @@ function getCommitHash() {
 const COMMIT_HASH = getCommitHash();
 const SCENARIO_LIST_LIMIT = 25;
 const MAX_ID_ATTEMPTS = 5;
+const MIN_DESCRIPTION_LENGTH = 10;
+const MAX_DESCRIPTION_LENGTH = 2000;
 
 function generateScenarioId() {
   return `cw-${crypto.randomBytes(3).toString('hex')}`;
@@ -98,6 +101,42 @@ app.post('/api/estimate', (req, res) => {
 
   const estimate = calculateEstimate(result.data);
   return res.json(estimate);
+});
+
+// Parse natural-language workload description (Gemini with automatic rule-based fallback) and estimate costs
+app.post('/api/parse-workload', async (req, res) => {
+  const rawDescription = req.body && req.body.description;
+  if (typeof rawDescription !== 'string') {
+    return res.status(400).json({
+      error: 'description must be a non-empty string between 10 and 2000 characters.',
+    });
+  }
+
+  const description = rawDescription.trim();
+  if (
+    description.length < MIN_DESCRIPTION_LENGTH ||
+    description.length > MAX_DESCRIPTION_LENGTH
+  ) {
+    return res.status(400).json({
+      error: `description must be between ${MIN_DESCRIPTION_LENGTH} and ${MAX_DESCRIPTION_LENGTH} characters.`,
+    });
+  }
+
+  try {
+    const { workload, assumptions, parser } = await parseWorkloadDescription(description);
+    const { name, ...calculatorInput } = workload;
+    const estimate = calculateEstimate(calculatorInput);
+
+    return res.json({
+      workload,
+      assumptions,
+      parser,
+      estimate,
+    });
+  } catch (err) {
+    console.error('Workload parse error:', err);
+    return res.status(500).json({ error: 'Failed to parse workload description.' });
+  }
 });
 
 // Save a new scenario (accepts flat workload fields or nested { name, notes, input })
