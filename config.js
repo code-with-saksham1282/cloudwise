@@ -5,7 +5,9 @@
  */
 
 // Shared baseline constants reused across models below
-const HOURS_IN_MONTH = 720; // 30 days × 24 hours
+const DAYS_IN_MONTH = 30;
+const HOURS_IN_DAY = 24;
+const HOURS_IN_MONTH = DAYS_IN_MONTH * HOURS_IN_DAY; // 720 (30 days × 24 hours)
 
 // IaaS VM tiers (on-demand hourly rates and request capacities)
 const IAAS_VMS = {
@@ -38,10 +40,20 @@ const config = {
   currencySymbol: '₹',
 
   // Capacity planning and autoscaling defaults
+  daysInMonth: DAYS_IN_MONTH, // 30 billing days per month
+  hoursInDay: HOURS_IN_DAY, // 24 hourly buckets per day
   hoursInMonth: HOURS_IN_MONTH, // 30 days × 24 hours
   targetUtilisation: 0.70, // Keep utilisation at or below 70%
   minInstances: 1, // Always keep at least 1 running instance
   scaleUpDelayHours: 1, // Extra hours billed/lag when scaling up
+  breakEvenMonths: 60, // 5-year cumulative cost comparison horizon
+
+  // Input validation bounds
+  validation: {
+    minUsers: 1,
+    maxUsers: 1000000,
+    defaultVmSize: 'auto',
+  },
 
   // Infrastructure as a Service (IaaS)
   iaas: {

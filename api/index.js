@@ -6,6 +6,8 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const express = require('express');
 const config = require('../config');
+const { validateWorkloadInput } = require('../lib/validator');
+const { calculateEstimate } = require('../lib/calculator');
 
 const app = express();
 const publicDir = path.join(__dirname, '..', 'public');
@@ -35,6 +37,14 @@ const COMMIT_HASH = getCommitHash();
 // Parse JSON request bodies for API endpoints
 app.use(express.json());
 
+// Return clean JSON 400 error if request body contains malformed JSON
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON payload.' });
+  }
+  return next(err);
+});
+
 // Health check: confirms identity, assigned problem number, and deployed commit
 app.get('/health', (req, res) => {
   res.json({
@@ -47,6 +57,17 @@ app.get('/health', (req, res) => {
 // Expose the single-source-of-truth config to the frontend
 app.get('/api/config', (req, res) => {
   res.json(config);
+});
+
+// Validate workload input and return elasticity, cost, recommendation, and bonus analytics
+app.post('/api/estimate', (req, res) => {
+  const result = validateWorkloadInput(req.body);
+  if (!result.valid) {
+    return res.status(400).json({ errors: result.errors });
+  }
+
+  const estimate = calculateEstimate(result.data);
+  return res.json(estimate);
 });
 
 // Serve static files (HTML, CSS, JS) from /public
